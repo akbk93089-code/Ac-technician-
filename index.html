@@ -2,232 +2,108 @@
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>एसी टेक्नीशियन गेम</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AC Technician 3D</title>
 <style>
-  body { font-family: sans-serif; background:#0f172a; color:#e2e8f0; margin:0; padding:16px; }
-  h1 { font-size:22px; text-align:center; }
-  #score { text-align:center; margin-bottom:10px; color:#38bdf8; }
-  #case { background:#1e293b; padding:14px; border-radius:10px; margin-bottom:12px; line-height:1.5; }
-  #log { background:#020617; padding:10px; border-radius:10px; min-height:60px; margin-bottom:12px; font-size:14px; color:#a7f3d0; }
-  button { display:block; width:100%; padding:12px; margin:6px 0; border:none; border-radius:8px; background:#2563eb; color:#fff; font-size:16px; }
-  button:active { background:#1d4ed8; }
-  button.fix { background:#16a34a; }
-  #next { background:#f59e0b; display:none; }
-  .small { font-size:13px; color:#94a3b8; text-align:center; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: sans-serif; }
+  #ui { position: fixed; top: 0; left: 0; right: 0; padding: 12px; color: #fff; text-align: center; font-size: 18px; text-shadow: 0 0 6px #000; pointer-events: none; }
+  #meter { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.7); color: #7fffd4; padding: 10px 20px; border-radius: 12px; font-size: 22px; display: none; }
+  #btn { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); padding: 14px 28px; font-size: 20px; border: none; border-radius: 12px; background: #ffb300; color: #000; }
 </style>
 </head>
 <body>
-<h1>❄️ एसी टेक्नीशियन गेम</h1>
-<div id="score">स्कोर: 0</div>
-<div id="case"></div>
-<div id="log">यहाँ आपकी जाँच के नतीजे दिखेंगे।</div>
-<div id="checks"></div>
-<div class="small">पहले जाँच करो, फिर सही ख़राबी चुनकर ठीक करो।</div>
-<div id="fixes"></div>
-<button id="next" onclick="nextCase()">अगली ख़राबी ➜</button>
-
+<div id="ui">AC Technician Game</div>
+<div id="meter"></div>
+<button id="btn">Doorbell bajao</button>
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 <script>
-const cases = [
- {
-  title: "ग्राहक बोलता है: एसी चल रहा है, आउटडोर का पंखा घूम रहा है, पर हवा ठंडी नहीं आ रही। कंप्रेसर की आवाज़ नहीं आ रही।",
-  checks: {
-   "रिमोट की सेटिंग देखो": "मोड कूल पर है, तापमान कम सेट है। सेटिंग सही है।",
-   "कैपेसिटर कैपेसिटेंस मोड में नापो": "लिखा है 35 µF, रीडिंग आई सिर्फ़ 18 µF। कैपेसिटर कमज़ोर है!",
-   "इंडोर-आउटडोर तार देखो": "तार सही कसे हैं, कनेक्शन ठीक है।",
-   "गैस प्रेशर गेज से देखो": "प्रेशर सामान्य है।"
-  },
-  fixes: ["कैपेसिटर बदलो (वही µF और वोल्टेज)", "गैस भरो", "इंडोर फ़िल्टर धोओ", "एमसीबी बदलो"],
-  answer: 0,
-  explain: "कंप्रेसर गुनगुना रहा था पर स्टार्ट नहीं हो रहा था। ये कमज़ोर रनिंग कैपेसिटर की क्लासिक निशानी है।"
- },
- {
-  title: "ग्राहक बोलता है: कूलिंग ठीक है, पर इंडोर यूनिट से पानी फ़र्श पर टपक रहा है।",
-  checks: {
-   "ड्रेन पाइप देखो": "ड्रेन पाइप जाम है। ट्रे में पानी भरा है!",
-   "गैस प्रेशर देखो": "प्रेशर सामान्य है।",
-   "आउटडोर का कैपेसिटर नापो": "कैपेसिटर ठीक है।",
-   "कॉइल पर बर्फ़ देखो": "कॉइल पर बर्फ़ नहीं है।"
-  },
-  fixes: ["गैस भरो", "कंप्रेसर बदलो", "ड्रेन पाइप साफ़ करो", "कैपेसिटर बदलो"],
-  answer: 2,
-  explain: "ड्रेन जाम होने से पानी बाहर नहीं निकल पाता, ट्रे भरकर टपकने लगती है। यूनिट का ढलान भी ड्रेन की तरफ़ होना चाहिए।"
- },
- {
-  title: "ग्राहक बोलता है: एसी चालू करते ही एमसीबी तुरंत ट्रिप हो जाता है।",
-  checks: {
-   "कंप्रेसर वाइंडिंग का रेज़िस्टेंस नापो": "C-R और C-S की रीडिंग सही है, S-R उनका जोड़ है। अर्थ से शॉर्ट नहीं है। वाइंडिंग ठीक है।",
-   "कैपेसिटर नापो": "मल्टीमीटर पर शॉर्ट दिखा रहा है। कैपेसिटर अंदर से शॉर्ट है!",
-   "गैस प्रेशर देखो": "प्रेशर सामान्य है।",
-   "इंडोर फ़िल्टर देखो": "फ़िल्टर थोड़ा गंदा है, पर इसका ट्रिप से कोई लेना-देना नहीं।"
-  },
-  fixes: ["गैस भरो", "फ़िल्टर धोओ", "कंप्रेसर बदलो", "कैपेसिटर बदलो"],
-  answer: 3,
-  explain: "वाइंडिंग सही थी, तो शॉर्ट कैपेसिटर में निकला। कैपेसिटर शॉर्ट हो तो स्टार्ट पर भारी करंट खिंचता है और एमसीबी गिर जाता है।"
- },
- {
-  title: "ग्राहक बोलता है: बीस मिनट चलने के बाद कूलिंग बंद हो जाती है। इंडोर पाइप पर बर्फ़ जमी दिखती है।",
-  checks: {
-   "इंडोर फ़िल्टर देखो": "फ़िल्टर साफ़ है।",
-   "ब्लोअर की स्पीड देखो": "ब्लोअर ठीक घूम रहा है।",
-   "गैस प्रेशर गेज से नापो": "सक्शन प्रेशर बहुत कम है! गैस कम है।",
-   "ड्रेन पाइप देखो": "ड्रेन ठीक है।"
-  },
-  fixes: ["सीधे गैस भर दो", "लीक ढूँढ़ो, ठीक करो, वैक्यूम करो, फिर गैस भरो", "कैपेसिटर बदलो", "फ़िल्टर बदलो"],
-  answer: 1,
-  explain: "गैस खर्च नहीं होती, कम है तो लीक है। लीक ठीक करके, वैक्यूम करके ही गैस भरनी चाहिए।"
- },
- {
-  title: "ग्राहक बोलता है: एसी चल रहा है, कंप्रेसर चल रहा है, पर बाहर का पंखा बहुत धीरे घूम रहा है और कूलिंग कमज़ोर है।",
-  checks: {
-   "आउटडोर फ़ैन का कैपेसिटर नापो": "लिखा है 4 µF, रीडिंग आई 2 µF। कैपेसिटर कमज़ोर है!",
-   "गैस प्रेशर देखो": "प्रेशर थोड़ा ज़्यादा है, क्योंकि गर्मी बाहर नहीं निकल रही।",
-   "इंडोर फ़िल्टर देखो": "फ़िल्टर साफ़ है।",
-   "रिमोट की सेटिंग देखो": "सेटिंग सही है।"
-  },
-  fixes: ["गैस कम करो", "फ़ैन कैपेसिटर बदलो", "कंप्रेसर बदलो", "फ़िल्टर बदलो"],
-  answer: 1,
-  explain: "फ़ैन धीमा घूमे तो गर्मी बाहर नहीं निकलती, प्रेशर बढ़ता है और कूलिंग गिरती है। वजह अक्सर फ़ैन का कैपेसिटर होता है।"
- },
- {
-  title: "ग्राहक बोलता है: कूलिंग धीरे-धीरे कम होती गई है। आउटडोर यूनिट पर पत्ते और धूल जमी हुई है।",
-  checks: {
-   "कंडेंसर कॉइल देखो": "कंडेंसर की जाली पर मोटी धूल और गंदगी जमी है।",
-   "गैस प्रेशर देखो": "हाई साइड का प्रेशर ज़्यादा है।",
-   "कैपेसिटर नापो": "कैपेसिटर ठीक है।",
-   "ड्रेन पाइप देखो": "ड्रेन ठीक है।"
-  },
-  fixes: ["गैस भरो", "कंडेंसर कॉइल पानी से साफ़ करो", "कंप्रेसर बदलो", "इंडोर यूनिट बदलो"],
-  answer: 1,
-  explain: "कंडेंसर जाम हो तो गर्मी बाहर नहीं निकलती, प्रेशर बढ़ता है और कूलिंग गिरती है। बस सफ़ाई से काम बन जाता है।"
- },
- {
-  title: "ग्राहक बोलता है: इंडोर यूनिट से बदबू आती है और हवा कम आ रही है।",
-  checks: {
-   "इंडोर फ़िल्टर देखो": "फ़िल्टर पर मोटी धूल और फफूँद है।",
-   "गैस प्रेशर देखो": "प्रेशर सामान्य है।",
-   "आउटडोर कैपेसिटर नापो": "कैपेसिटर ठीक है।",
-   "कंप्रेसर करंट नापो": "करंट सामान्य है।"
-  },
-  fixes: ["कंप्रेसर बदलो", "गैस भरो", "फ़िल्टर और कॉइल की सर्विस करो", "एमसीबी बदलो"],
-  answer: 2,
-  explain: "गंदा फ़िल्टर और कॉइल हवा रोकते हैं और बदबू बनाते हैं। सफ़ाई से सब ठीक होता है।"
- },
- {
-  title: "ग्राहक बोलता है: एसी का इंडोर यूनिट चालू ही नहीं हो रहा, रिमोट दबाने पर कोई आवाज़ या लाइट नहीं।",
-  checks: {
-   "रिमोट की बैटरी देखो": "बैटरी ठीक है। दूसरी बैटरी डालने पर भी वही हाल।",
-   "इंडोर यूनिट पर बिजली नापो": "इंडोर यूनिट तक बिजली नहीं पहुँच रही। सप्लाई तार ढीला है।",
-   "गैस प्रेशर देखो": "प्रेशर सामान्य है।",
-   "कैपेसिटर नापो": "कैपेसिटर ठीक है।"
-  },
-  fixes: ["गैस भरो", "कंप्रेसर बदलो", "सप्लाई का ढीला तार कसो", "कैपेसिटर बदलो"],
-  answer: 2,
-  explain: "जब यूनिट में बिल्कुल जान न हो, तो सबसे पहले बिजली की सप्लाई देखो। अक्सर ढीला तार या खराब प्लग निकलता है।"
- },
- {
-  title: "ग्राहक बोलता है: एसी चलता है पर कंप्रेसर थोड़ी-थोड़ी देर में बंद-चालू होता रहता है। आउटडोर की कॉइल गर्म है।",
-  checks: {
-   "कंडेंसर कॉइल देखो": "कॉइल पर हल्की धूल है, पर ज़्यादा नहीं।",
-   "कंप्रेसर का ओवरलोड रिले जाँचो": "ओवरलोड बार-बार ट्रिप हो रहा है। करंट ज़्यादा खिंच रहा है।",
-   "गैस प्रेशर गेज से नापो": "हाई प्रेशर बहुत ज़्यादा है। सिस्टम में गैस ज़्यादा भरी है।",
-   "रिमोट सेटिंग देखो": "सेटिंग सही है।"
-  },
-  fixes: ["और गैस भरो", "ज़्यादा गैस निकालकर सही मात्रा करो", "कंप्रेसर बदलो", "कैपेसिटर बदलो"],
-  answer: 1,
-  explain: "गैस ज़्यादा भर जाए तो प्रेशर बढ़ता है, कंप्रेसर पर बोझ आता है और ओवरलोड ट्रिप होता रहता है। मात्रा गेज और करंट से सही करो।"
- },
- {
-  title: "ग्राहक बोलता है: इंडोर यूनिट से तेज़ खड़खड़ाहट या घिसने की आवाज़ आ रही है।",
-  checks: {
-   "ब्लोअर व्हील घुमाकर देखो": "ब्लोअर व्हील घूमते वक़्त अंदर किसी चीज़ से टकरा रहा है। बुश घिस गया है।",
-   "गैस प्रेशर देखो": "प्रेशर सामान्य है।",
-   "आउटडोर कैपेसिटर नापो": "कैपेसिटर ठीक है।",
-   "ड्रेन पाइप देखो": "ड्रेन ठीक है।"
-  },
-  fixes: ["गैस भरो", "ब्लोअर मोटर या बुश बदलो", "कंप्रेसर बदलो", "फ़िल्टर बदलो"],
-  answer: 1,
-  explain: "इंडोर की खड़खड़ाहट ज़्यादातर ब्लोअर मोटर के घिसे बुश या ढीले व्हील की वजह से होती है।"
- },
- {
-  title: "ग्राहक बोलता है: एसी का कंप्रेसर चल रहा है, कूलिंग भी हो रही है, पर बिजली का बिल बहुत बढ़ गया है।",
-  checks: {
-   "कंप्रेसर का करंट नापो": "करंट रेटिंग से ज़्यादा खिंच रहा है।",
-   "कंडेंसर कॉइल देखो": "कॉइल पर मोटी गंदगी जमी है।",
-   "इंडोर फ़िल्टर देखो": "फ़िल्टर भी बहुत गंदा है।",
-   "रिमोट की सेटिंग देखो": "सेटिंग सही है।"
-  },
-  fixes: ["पूरे एसी की सर्विस करो (फ़िल्टर और कंडेंसर साफ़)", "कंप्रेसर बदलो", "एमसीबी बदलो", "कुछ मत करो"],
-  answer: 0,
-  explain: "गंदे फ़िल्टर और कंडेंसर से कंप्रेसर को ज़्यादा मेहनत करनी पड़ती है और बिजली ज़्यादा खिंचती है। पूरी सर्विस से बिल घटता है।"
- },
- {
-  title: "ग्राहक बोलता है: एसी चालू होता है, कंप्रेसर चलता है, पर पाँच मिनट बाद सब बंद हो जाता है। गैस कम निकली और फ़्लेयर नट के पास साबुन के बुलबुले आ रहे हैं।",
-  checks: {
-   "गैस प्रेशर गेज से नापो": "प्रेशर कम है।",
-   "फ़्लेयर नट पर साबुन का झाग लगाओ": "फ़्लेयर नट पर बुलबुले बन रहे हैं। यहीं लीक है।",
-   "कैपेसिटर नापो": "कैपेसिटर ठीक है।",
-   "इंडोर फ़िल्टर देखो": "फ़िल्टर साफ़ है।"
-  },
-  fixes: ["सिर्फ़ गैस भर दो", "गैस निकालो, पाइप काटकर नया फ़्लेयर बनाओ, वैक्यूम करो, फिर गैस भरो", "कंप्रेसर बदलो", "कैपेसिटर बदलो"],
-  answer: 1,
-  explain: "फ़्लेयर नट पर लीक हो तो नया फ़्लेयर बनाना सही इलाज है। फिर वैक्यूम करके माइनस तीस इंच तक जाओ, तब गैस भरो।"
- }
-];
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xcfe8ff);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, 1.6, 8);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
 
-let idx = 0, score = 0;
+scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+sun.position.set(5, 10, 5);
+scene.add(sun);
 
-function render() {
-  const c = cases[idx];
-  document.getElementById('case').textContent = "केस " + (idx+1) + " / " + cases.length + ": " + c.title;
-  document.getElementById('log').textContent = "यहाँ आपकी जाँच के नतीजे दिखेंगे।";
-  const checks = document.getElementById('checks');
-  const fixes = document.getElementById('fixes');
-  checks.innerHTML = ""; fixes.innerHTML = "";
-  Object.keys(c.checks).forEach(k => {
-    const b = document.createElement('button');
-    b.textContent = "🔍 " + k;
-    b.onclick = () => { document.getElementById('log').textContent = k + ": " + c.checks[k]; };
-    checks.appendChild(b);
-  });
-  c.fixes.forEach((f, i) => {
-    const b = document.createElement('button');
-    b.className = 'fix';
-    b.textContent = "🔧 " + f;
-    b.onclick = () => answer(i);
-    fixes.appendChild(b);
-  });
-  document.getElementById('next').style.display = 'none';
-}
+// Floor
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshLambertMaterial({ color: 0x8d6e63 }));
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
 
-function answer(i) {
-  const c = cases[idx];
-  const log = document.getElementById('log');
-  if (i === c.answer) {
-    score += 10;
-    log.textContent = "✅ सही! " + c.explain;
-    document.getElementById('fixes').innerHTML = "";
-    document.getElementById('checks').innerHTML = "";
-    document.getElementById('next').style.display = 'block';
-  } else {
-    score -= 2;
-    log.textContent = "❌ ये सही इलाज नहीं है। और जाँच करके देखो।";
+// Back wall of the room
+const wall = new THREE.Mesh(new THREE.BoxGeometry(12, 5, 0.2), new THREE.MeshLambertMaterial({ color: 0xfff3e0 }));
+wall.position.set(0, 2.5, -4);
+scene.add(wall);
+
+// Door
+const doorPivot = new THREE.Group();
+doorPivot.position.set(-4.5, 0, 3);
+const door = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.2, 0.12), new THREE.MeshLambertMaterial({ color: 0x5d4037 }));
+door.position.set(0.8, 1.6, 0);
+doorPivot.add(door);
+scene.add(doorPivot);
+
+// Indoor AC unit
+const ac = new THREE.Group();
+const body = new THREE.Mesh(new THREE.BoxGeometry(3, 0.9, 0.7), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+ac.add(body);
+const vent = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.5), new THREE.MeshLambertMaterial({ color: 0x90a4ae }));
+vent.position.set(0, -0.35, 0.15);
+ac.add(vent);
+const led = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 12), new THREE.MeshBasicMaterial({ color: 0x00e676 }));
+led.position.set(1.2, 0.2, 0.36);
+ac.add(led);
+ac.position.set(0, 3.2, -3.8);
+scene.add(ac);
+
+// Game state
+let stage = 'start';
+let t = 0;
+const ui = document.getElementById('ui');
+const btn = document.getElementById('btn');
+const meter = document.getElementById('meter');
+
+btn.onclick = () => {
+  if (stage === 'start') {
+    stage = 'door';
+    btn.style.display = 'none';
+    ui.textContent = 'Ding dong! Darwaza khul raha hai...';
+    t = 0;
   }
-  document.getElementById('score').textContent = "स्कोर: " + score;
-}
+};
 
-function nextCase() {
-  idx++;
-  if (idx >= cases.length) {
-    document.getElementById('case').textContent = "🎉 सारे केस पूरे! आपका फ़ाइनल स्कोर: " + score;
-    document.getElementById('log').textContent = "शाबाश टेक्नीशियन!";
-    document.getElementById('next').style.display = 'none';
-    return;
+function animate() {
+  requestAnimationFrame(animate);
+  t += 0.016;
+  if (stage === 'door') {
+    doorPivot.rotation.y = Math.min(t * 0.8, 1.4);
+    if (t > 2) { stage = 'walk'; t = 0; ui.textContent = 'Technician andar aa raha hai...'; }
+  } else if (stage === 'walk') {
+    camera.position.z -= 0.04;
+    camera.position.y = 1.6 + Math.sin(t * 8) * 0.03;
+    if (camera.position.z <= 0) { stage = 'meter'; t = 0; }
+  } else if (stage === 'meter') {
+    camera.lookAt(0, 3, -4);
+    ui.textContent = 'Indoor unit chal raha hai. Cooling check karte hain.';
+    meter.style.display = 'block';
+    const temp = 33 - Math.min(t * 2, 9);
+    meter.textContent = 'Hawa ka temperature: ' + temp.toFixed(1) + ' °C';
+    if (t > 5) { ui.textContent = 'Part 1 poora! Agla hissa: pipe aur outdoor unit.'; }
   }
-  render();
+  renderer.render(scene, camera);
 }
+animate();
 
-render();
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
 </script>
 </body>
 </html>
